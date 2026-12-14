@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+.env*.local
+.env
+.DS_Store
+
+# 桌面 / 安卓打包产物
+/out
+/build/desktop
+/dist
