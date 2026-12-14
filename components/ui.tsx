@@ -148,12 +148,15 @@ export function Menu({
   align = "left",
   side = "bottom",
   className,
+  wrapperClassName = "relative",
 }: {
   trigger: (props: { open: boolean; toggle: () => void }) => ReactNode;
   children: (close: () => void) => ReactNode;
   align?: "left" | "right";
   side?: "bottom" | "top";
   className?: string;
+  /** 外层容器的样式；去掉 relative 时，菜单相对最近的定位祖先元素展开 */
+  wrapperClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -191,7 +194,7 @@ export function Menu({
 
   const up = side === "top" || flip;
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className={wrapperClassName}>
       {trigger({ open, toggle: () => setOpen((v) => !v) })}
       {open && (
         <div

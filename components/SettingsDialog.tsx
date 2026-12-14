@@ -62,6 +62,30 @@ function General() {
           ))}
         </div>
       </Row>
+      <Row title="字体大小" desc="调整聊天内容和输入框的文字大小。">
+        <div className="flex rounded-full bg-soft p-0.5 text-[13px]">
+          {(
+            [
+              ["small", "小"],
+              ["medium", "标准"],
+              ["large", "大"],
+              ["xlarge", "特大"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => update((s) => ({ ...s, fontSize: value }))}
+              className={cn(
+                "rounded-full px-3 py-1.5 transition-colors",
+                settings.fontSize === value ? "bg-main font-medium shadow-sm" : "text-muted hover:text-fg",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Row>
       <Row title="自动生成对话标题" desc="第一轮回答结束后，让模型为对话起一个简短的标题（会额外消耗少量 token）。">
         <Switch checked={settings.autoTitle} onChange={(v) => update((s) => ({ ...s, autoTitle: v }))} />
       </Row>

@@ -91,8 +91,12 @@ export interface ProviderSettings {
   maxTokens?: number;
 }
 
+export type FontSize = "small" | "medium" | "large" | "xlarge";
+
 export interface Settings {
   theme: "system" | "light" | "dark";
+  /** 聊天内容的字号 */
+  fontSize: FontSize;
   providers: Record<ProviderId, ProviderSettings>;
   defaultModel: ModelRef;
   customInstructions: {

@@ -57,7 +57,7 @@ function Reasoning({ text, active }: { text: string; active: boolean }) {
         <ChevronDown size={15} className={cn("transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="mt-1.5 animate-fade-in whitespace-pre-wrap border-l-2 border-line-strong pl-4 text-sm leading-relaxed text-muted">
+        <div className="mt-1.5 animate-fade-in whitespace-pre-wrap border-l-2 border-line-strong pl-4 chat-text-sm leading-relaxed text-muted">
           {text}
         </div>
       )}
@@ -162,7 +162,7 @@ function UserMessage({ message, convId, busy }: { message: Message; convId: stri
                 }
               }
             }}
-            className="scroll-thin w-full resize-none bg-transparent px-1 leading-7 outline-none"
+            className="chat-text scroll-thin w-full resize-none bg-transparent px-1 outline-none"
           />
           <div className="mt-2 flex justify-end gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEditing(false)}>
@@ -189,7 +189,7 @@ function UserMessage({ message, convId, busy }: { message: Message; convId: stri
     <div className="group flex flex-col items-end">
       <MessageAttachments images={message.images} files={message.files} />
       {message.content && (
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-3xl bg-soft px-5 py-2.5 leading-7 sm:max-w-[75%]">
+        <div className="max-w-[85%] whitespace-pre-wrap break-words chat-text rounded-3xl bg-soft px-5 py-2.5 sm:max-w-[75%]">
           {message.content}
         </div>
       )}

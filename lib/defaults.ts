@@ -1,4 +1,7 @@
-import type { GPT, Settings } from "./types";
+import type { FontSize, GPT, Settings } from "./types";
+
+/** 聊天内容字号（像素） */
+export const FONT_SIZES: Record<FontSize, number> = { small: 14, medium: 16, large: 18, xlarge: 20 };
 
 export const DEFAULT_MODELS = {
   openai: ["gpt-5.5", "gpt-5.4-mini"],
@@ -7,6 +10,7 @@ export const DEFAULT_MODELS = {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
+  fontSize: "medium",
   providers: {
     openai: { apiKey: "", baseUrl: "", models: DEFAULT_MODELS.openai },
     anthropic: { apiKey: "", baseUrl: "", models: DEFAULT_MODELS.anthropic, maxTokens: 32000 },

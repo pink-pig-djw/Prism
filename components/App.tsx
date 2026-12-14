@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { installLocalApi } from "@/lib/native/local-api";
 import { TARGET } from "@/lib/platform";
+import { FONT_SIZES } from "@/lib/defaults";
 import { useStore } from "@/lib/store";
 import type { ServerConfig } from "@/lib/types";
 import { ChatView } from "./ChatView";
@@ -46,10 +47,18 @@ function useHydrated() {
   return hydrated;
 }
 
+function useFontSize() {
+  const size = useStore((s) => s.settings.fontSize);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--chat-font", `${FONT_SIZES[size] ?? 16}px`);
+  }, [size]);
+}
+
 export default function App() {
   const view = useStore((s) => s.view);
   const hydrated = useHydrated();
   useTheme();
+  useFontSize();
 
   useEffect(() => {
     fetch("/api/config")

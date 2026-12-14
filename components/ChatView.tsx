@@ -8,7 +8,6 @@ import type { GPT } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ChatMessage } from "./ChatMessage";
 import { Composer, type ComposerHandle } from "./Composer";
-import { ModelPicker } from "./ModelPicker";
 import { Button, GptAvatar, IconButton } from "./ui";
 
 const SUGGESTIONS = [
@@ -26,14 +25,13 @@ function Header() {
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const setSidebarOpen = useStore((s) => s.setSidebarOpen);
   const newChat = useStore((s) => s.newChat);
-  const convModel = useStore((s) => (s.activeId ? s.conversations[s.activeId]?.model : undefined));
+  const title = useStore((s) => (s.activeId ? s.conversations[s.activeId]?.title : undefined));
   const gpt = useStore((s) => {
     const gptId = s.activeId ? s.conversations[s.activeId]?.gptId : s.draftGptId;
     return gptId ? s.gpts.find((g) => g.id === gptId) : undefined;
   });
-  const defaultModel = useStore((s) => s.settings.defaultModel);
-  // 已有对话用对话自己的模型；新对话里，GPT 指定了模型就用 GPT 的，否则用默认模型
-  const current = convModel ?? gpt?.model ?? defaultModel;
+  // 已有对话显示对话标题；新对话显示 GPT 名称或「新聊天」
+  const heading = title || gpt?.name || "新聊天";
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 px-2 sm:px-3">
@@ -50,9 +48,11 @@ function Header() {
           </IconButton>
         </div>
       )}
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 max-md:justify-center">
-        {gpt && <GptAvatar emoji={gpt.emoji} color={gpt.color} size={26} className="ml-1 hidden sm:inline-flex" />}
-        <ModelPicker value={current} label={gpt?.name} />
+      <div className="flex min-w-0 flex-1 items-center gap-2 px-2 max-md:justify-center">
+        {gpt && <GptAvatar emoji={gpt.emoji} color={gpt.color} size={24} className="shrink-0" />}
+        <h1 className="min-w-0 truncate text-[17px] font-medium" title={heading}>
+          {heading}
+        </h1>
       </div>
       <IconButton label="新聊天" className="md:hidden" onClick={() => newChat()}>
         <SquarePen size={19} />

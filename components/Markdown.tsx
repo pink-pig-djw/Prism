@@ -31,7 +31,7 @@ function CodeBlock({ children, language }: { children: ReactNode; language: stri
           {copied ? "已复制" : "复制代码"}
         </button>
       </div>
-      <pre ref={ref} className="scroll-thin overflow-x-auto px-4 py-3.5 font-mono text-[13.5px] leading-[1.65]">
+      <pre ref={ref} className="scroll-thin overflow-x-auto px-4 py-3.5 font-mono text-[0.845em] leading-[1.65]">
         {children}
       </pre>
     </div>
