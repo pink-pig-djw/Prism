@@ -163,7 +163,10 @@ async function openOpenAI(body: ChatRequestBody, creds: Credentials, env: ApiEnv
 
   return async (emit: Emit) => {
     let stopReason: string | null = null;
+    let usage: { input: number; output: number } | null = null;
     for await (const chunk of stream) {
+      // 部分服务商（例如 DeepSeek）会在最后一块里附带用量
+      if (chunk.usage?.prompt_tokens) usage = { input: chunk.usage.prompt_tokens, output: chunk.usage.completion_tokens ?? 0 };
       const choice = chunk.choices?.[0];
       if (!choice) continue;
       const delta = choice.delta as { content?: string | null; reasoning_content?: string; reasoning?: string };
@@ -173,6 +176,7 @@ async function openOpenAI(body: ChatRequestBody, creds: Credentials, env: ApiEnv
       if (delta?.content) emit({ type: "text", text: delta.content });
       if (choice.finish_reason) stopReason = choice.finish_reason;
     }
+    if (usage) emit({ type: "usage", ...usage });
     emit({ type: "done", stopReason });
   };
 }
@@ -300,6 +304,9 @@ async function openAnthropic(body: ChatRequestBody, creds: Credentials, env: Api
     };
 
     let stopReason: string | null = null;
+    // 用量：输入取最后一轮请求的（包含缓存读写的部分），输出累加
+    let input = 0;
+    let output = 0;
     for (let round = 0; ; round++) {
       // 每个内容块的临时状态：搜索关键词的 JSON、正文引用的来源
       const toolInput = new Map<number, string>();
@@ -308,6 +315,11 @@ async function openAnthropic(body: ChatRequestBody, creds: Credentials, env: Api
       while (!result.done) {
         const event = result.value;
         switch (event.type) {
+          case "message_start": {
+            const u = event.message.usage;
+            input = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+            break;
+          }
           case "content_block_start": {
             const block = event.content_block;
             // 发生了降级：被拒绝的模型此前输出的部分内容需要丢弃
@@ -350,6 +362,7 @@ async function openAnthropic(body: ChatRequestBody, creds: Credentials, env: Api
           }
           case "message_delta":
             if (event.delta.stop_reason) stopReason = event.delta.stop_reason;
+            if (event.usage?.output_tokens) output += event.usage.output_tokens;
             break;
         }
         result = await current.iterator.next();
@@ -372,6 +385,7 @@ async function openAnthropic(body: ChatRequestBody, creds: Credentials, env: Api
       emit({ type: "error", message: "这个请求被模型的安全策略拒绝了，换个问法再试试吧。" });
       return;
     }
+    if (input > 0) emit({ type: "usage", input, output });
     emit({ type: "done", stopReason });
   };
 }

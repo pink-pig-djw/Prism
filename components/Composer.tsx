@@ -17,6 +17,7 @@ import type { Attachments } from "@/lib/chat";
 import { useStore } from "@/lib/store";
 import { cn, uid } from "@/lib/utils";
 import { FileCard, RemoveButton } from "./Attachments";
+import { ContextMeter } from "./ContextMeter";
 import { ModelPicker, useCurrentModel } from "./ModelPicker";
 
 export interface ComposerHandle {
@@ -205,6 +206,8 @@ export const Composer = forwardRef<
           <WebSearchToggle />
           <CurrentModelPicker />
         </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <ContextMeter />
         {streaming ? (
           <button
             type="button"
@@ -236,6 +239,7 @@ export const Composer = forwardRef<
             <ArrowUp size={19} strokeWidth={2.4} />
           </button>
         )}
+        </div>
       </div>
     </div>
   );
@@ -255,6 +259,7 @@ function WebSearchToggle() {
     <button
       type="button"
       aria-pressed={enabled}
+      aria-label="联网搜索"
       title={enabled ? "联网搜索已开启：每条消息都会先搜索再回答" : "开启联网搜索"}
       onClick={(e) => {
         e.stopPropagation();
@@ -269,7 +274,7 @@ function WebSearchToggle() {
       )}
     >
       <Globe size={18} />
-      <span>联网</span>
+      <span className="max-sm:hidden">联网</span>
     </button>
   );
 }

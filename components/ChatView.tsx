@@ -8,6 +8,7 @@ import type { GPT } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ChatMessage } from "./ChatMessage";
 import { Composer, type ComposerHandle } from "./Composer";
+import { ContextWarning, SummaryCard } from "./ContextMeter";
 import { Button, GptAvatar, IconButton } from "./ui";
 
 const SUGGESTIONS = [
@@ -240,7 +241,7 @@ export function ChatView() {
         </div>
       )}
       <Header />
-      {!conv || messages.length === 0 ? (
+      {!conv || (messages.length === 0 && !conv.summary) ? (
         <>
           <EmptyState gpt={draftGpt ?? convGpt} composer={composer} />
           <Disclaimer />
@@ -249,6 +250,7 @@ export function ChatView() {
         <>
           <div ref={scrollRef} onScroll={onScroll} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
             <div className="flex flex-col gap-6 pt-4 pb-10">
+              {conv.summary && <SummaryCard summary={conv.summary} />}
               {messages.map((m) => (
                 <ChatMessage key={m.id} message={m} convId={conv.id} isLast={m.id === lastId} busy={streaming} />
               ))}
@@ -269,7 +271,10 @@ export function ChatView() {
             >
               <ArrowDown size={17} />
             </button>
-            <div className="mx-auto w-full max-w-[var(--chat-width)]">{composer}</div>
+            <div className="mx-auto w-full max-w-[var(--chat-width)]">
+              <ContextWarning />
+              {composer}
+            </div>
           </div>
           <Disclaimer />
         </>

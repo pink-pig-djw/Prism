@@ -51,6 +51,8 @@ export interface Message {
   reasoning?: string;
   /** 生成这条回答所用的模型 */
   model?: string;
+  /** 模型接口返回的实际用量（token）：input 为这次请求的全部输入，output 为这条回答 */
+  usage?: { input: number; output: number };
   status?: "streaming" | "done" | "error" | "stopped";
   error?: string;
   createdAt: number;
@@ -65,6 +67,8 @@ export interface Conversation {
   gptId?: string;
   model: ModelRef;
   pinned?: boolean;
+  /** 从另一个对话「总结并开新对话」得到的摘要，会放进系统提示里 */
+  summary?: { text: string; fromId: string; fromTitle: string };
   createdAt: number;
   updatedAt: number;
 }
@@ -133,6 +137,8 @@ export type StreamEvent =
   | { type: "search"; query: string }
   /** 新增的参考来源（编号依次递增） */
   | { type: "sources"; sources: Source[] }
+  /** 本次请求的实际用量（token） */
+  | { type: "usage"; input: number; output: number }
   | { type: "done"; stopReason?: string | null };
 
 /** 发送给模型的图片：base64 数据（不含 data: 前缀） */
