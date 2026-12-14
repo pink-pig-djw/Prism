@@ -1,4 +1,18 @@
-import type { GPT, Settings } from "./types";
+import type { ChatWidth, FontFamily, FontSize, GPT, Settings } from "./types";
+
+/** 聊天内容字号（像素） */
+export const FONT_SIZES: Record<FontSize, number> = { small: 14, medium: 16, large: 18, xlarge: 20 };
+
+/** 对话区域最大宽度 */
+export const CHAT_WIDTHS: Record<ChatWidth, string> = { standard: "48rem", wide: "64rem", wider: "80rem", full: "100%" };
+
+/** 聊天内容字体（依赖系统自带字体，没有安装时会退回默认字体） */
+export const FONT_FAMILIES: Record<FontFamily, string> = {
+  default: "var(--font-sans)",
+  serif: '"Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif',
+  kai: '"Kaiti SC", "STKaiti", "KaiTi", "BiauKai", "Kaiti TC", var(--font-sans)',
+  mono: "var(--font-mono)",
+};
 
 export const DEFAULT_MODELS = {
   openai: ["gpt-5.5", "gpt-5.4-mini"],
@@ -7,6 +21,9 @@ export const DEFAULT_MODELS = {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
+  fontSize: "medium",
+  chatWidth: "standard",
+  fontFamily: "default",
   providers: {
     openai: { apiKey: "", baseUrl: "", models: DEFAULT_MODELS.openai },
     anthropic: { apiKey: "", baseUrl: "", models: DEFAULT_MODELS.anthropic, maxTokens: 32000 },

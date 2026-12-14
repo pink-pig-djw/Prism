@@ -152,8 +152,24 @@ button:disabled {
 }
 
 /* ---------------- Markdown ---------------- */
+/* 聊天内容字号，可在「设置 → 常规」中调节 */
+:root {
+  --chat-font: 16px;
+  --chat-width: 48rem;
+  --chat-font-family: var(--font-sans);
+}
+.chat-text {
+  font-family: var(--chat-font-family);
+  font-size: var(--chat-font);
+  line-height: 1.75;
+}
+.chat-text-sm {
+  font-family: var(--chat-font-family);
+  font-size: calc(var(--chat-font) * 0.875);
+}
 .md {
-  font-size: 16px;
+  font-family: var(--chat-font-family);
+  font-size: var(--chat-font);
   line-height: 1.75;
   overflow-wrap: anywhere;
 }

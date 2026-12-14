@@ -2,9 +2,11 @@
 
 import { deleteAttachments, loadPayloads, saveAttachments, type PreparedFile, type PreparedImage } from "./attachments";
 import { attachmentIds, useStore } from "./store";
+import { contextWindow, estimateTokens } from "./context";
 import type {
   ChatMessagePayload,
   ChatRequestBody,
+  Conversation,
   GPT,
   Message,
   ProviderId,
@@ -123,9 +125,15 @@ function describeAttachments(m: Pick<Message, "images" | "files">) {
   return names.join("、");
 }
 
-function buildSystem(gpt: GPT | undefined, settings: Settings): string {
+/** 「总结并开新对话」带过来的摘要 */
+function summaryPrompt(summary: Conversation["summary"]): string {
+  if (!summary?.text.trim()) return "";
+  return `这个对话延续自用户之前的对话《${summary.fromTitle}》。以下是之前对话的摘要，请把它当作已知的上下文，继续帮助用户：\n<previous_conversation_summary>\n${summary.text.trim()}\n</previous_conversation_summary>`;
+}
+
+export function buildSystem(gpt: GPT | undefined, settings: Settings, summary?: Conversation["summary"]): string {
   const date = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
-  if (gpt) return [gpt.instructions.trim(), `当前日期：${date}`].filter(Boolean).join("\n\n");
+  if (gpt) return [gpt.instructions.trim(), `当前日期：${date}`, summaryPrompt(summary)].filter(Boolean).join("\n\n");
 
   const parts = [
     "你是 Prism，一个聪明、友善、乐于助人的 AI 助手。请使用与用户相同的语言回答；需要时使用 Markdown 排版（标题、列表、表格），代码放在标注了语言的代码块中。",
@@ -134,6 +142,8 @@ function buildSystem(gpt: GPT | undefined, settings: Settings): string {
   const ci = settings.customInstructions;
   if (ci.enabled && ci.aboutUser.trim()) parts.push(`用户希望你了解的关于他们的信息：\n${ci.aboutUser.trim()}`);
   if (ci.enabled && ci.responseStyle.trim()) parts.push(`用户希望你采用的回复方式：\n${ci.responseStyle.trim()}`);
+  const prev = summaryPrompt(summary);
+  if (prev) parts.push(prev);
   return parts.join("\n\n");
 }
 
@@ -235,7 +245,9 @@ async function generate(convId: string) {
   let reasoning = "";
   const searches: string[] = [];
   const sources: Source[] = [];
+  let usage: Message["usage"];
   const extra = () => ({
+    usage,
     reasoning: reasoning || undefined,
     searches: searches.length ? [...searches] : undefined,
     sources: sources.length ? [...sources] : undefined,
@@ -255,7 +267,7 @@ async function generate(convId: string) {
       {
         provider,
         model,
-        system: buildSystem(gpt, s.settings),
+        system: buildSystem(gpt, s.settings, conv.summary),
         messages: history,
         ...credentials(provider, s.settings),
         webSearch: webSearchOptions(provider, s.settings),
@@ -267,6 +279,7 @@ async function generate(convId: string) {
         else if (event.type === "reset") content = reasoning = "";
         else if (event.type === "search") searches.push(event.query);
         else if (event.type === "sources") sources.push(...event.sources);
+        else if (event.type === "usage") usage = { input: event.input, output: event.output };
         schedule();
       },
     );
@@ -371,4 +384,69 @@ export async function testSearch(service: SearchService): Promise<Source[]> {
   const data = (await res.json().catch(() => null)) as { results?: Source[]; error?: string } | null;
   if (!res.ok || !data?.results) throw new Error(data?.error ?? `搜索失败（${res.status}）`);
   return data.results;
+}
+
+// ---------------- 总结并开新对话 ----------------
+
+const SUMMARY_PROMPT = `请把上面这段对话整理成一份摘要，之后会在一个新对话里接着聊，新对话只能看到这份摘要。要求：
+- 保留用户的目标、背景、偏好和约束条件；
+- 保留已经得出的结论、做出的决定和关键数据、数字；
+- 列出还没解决的问题和下一步打算；
+- 代码、文件名、链接、专有名词原样保留，必要时附上最终版本的关键代码；
+- 用简洁的要点写，使用对话所用的语言，不超过 1500 字；只输出摘要本身，不要开场白。`;
+
+/** 把对话整理成纯文字记录；太长时从最早的消息开始丢弃，保证能放进模型的上下文 */
+function transcript(conv: Conversation): string {
+  const budget = Math.floor(contextWindow(conv.model.model) * 0.6);
+  const lines: string[] = [];
+  let used = estimateTokens(conv.summary?.text ?? "");
+  const msgs = conv.messages.filter((m) => m.status !== "error" && (m.content.trim() || m.images?.length || m.files?.length));
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    const attach = [...(m.files ?? []).map((f) => `文件：${f.name}`), ...(m.images?.length ? [`${m.images.length} 张图片`] : [])];
+    const line = `${m.role === "user" ? "用户" : "助手"}：${m.content.trim()}${attach.length ? `\n（附件：${attach.join("、")}）` : ""}`;
+    const cost = estimateTokens(line);
+    if (used + cost > budget && lines.length) {
+      lines.unshift("（更早的消息太长，已省略）");
+      break;
+    }
+    lines.unshift(line);
+    used += cost;
+  }
+  if (conv.summary?.text.trim()) lines.unshift(`（更早之前的对话摘要）\n${conv.summary.text.trim()}`);
+  return lines.join("\n\n");
+}
+
+/** 让当前模型总结整个对话，然后带着摘要新开一个对话。成功时返回新对话的 id */
+export async function summarizeAndContinue(convId: string): Promise<string | null> {
+  const s = useStore.getState();
+  const conv = s.conversations[convId];
+  if (!conv || s.streaming[convId]) return null;
+  const { provider, model } = conv.model;
+  let out = "";
+  await streamChat(
+    {
+      provider,
+      model,
+      messages: [{ role: "user", content: `<conversation>\n${transcript(conv)}\n</conversation>\n\n${SUMMARY_PROMPT}` }],
+      ...credentials(provider, s.settings),
+      maxTokens: provider === "anthropic" ? 16000 : undefined,
+    },
+    AbortSignal.timeout(180_000),
+    (event) => {
+      if (event.type === "text") out += event.text;
+      else if (event.type === "reset") out = "";
+    },
+  );
+  const text = out.trim();
+  if (!text) throw new Error("模型没有返回摘要，请稍后再试。");
+
+  const latest = useStore.getState();
+  const id = latest.createConversation({
+    model: conv.model,
+    gptId: conv.gptId,
+    title: `${conv.title.replace(/（续\d*）$/, "")}（续）`.slice(0, 40),
+  });
+  latest.updateConversation(id, { titled: true, summary: { text, fromId: conv.id, fromTitle: conv.title } });
+  return id;
 }

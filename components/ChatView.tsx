@@ -8,7 +8,7 @@ import type { GPT } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ChatMessage } from "./ChatMessage";
 import { Composer, type ComposerHandle } from "./Composer";
-import { ModelPicker } from "./ModelPicker";
+import { ContextWarning, SummaryCard } from "./ContextMeter";
 import { Button, GptAvatar, IconButton } from "./ui";
 
 const SUGGESTIONS = [
@@ -26,14 +26,13 @@ function Header() {
   const sidebarOpen = useStore((s) => s.sidebarOpen);
   const setSidebarOpen = useStore((s) => s.setSidebarOpen);
   const newChat = useStore((s) => s.newChat);
-  const convModel = useStore((s) => (s.activeId ? s.conversations[s.activeId]?.model : undefined));
+  const title = useStore((s) => (s.activeId ? s.conversations[s.activeId]?.title : undefined));
   const gpt = useStore((s) => {
     const gptId = s.activeId ? s.conversations[s.activeId]?.gptId : s.draftGptId;
     return gptId ? s.gpts.find((g) => g.id === gptId) : undefined;
   });
-  const defaultModel = useStore((s) => s.settings.defaultModel);
-  // 已有对话用对话自己的模型；新对话里，GPT 指定了模型就用 GPT 的，否则用默认模型
-  const current = convModel ?? gpt?.model ?? defaultModel;
+  // 已有对话显示对话标题；新对话显示 GPT 名称或「新聊天」
+  const heading = title || gpt?.name || "新聊天";
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 px-2 sm:px-3">
@@ -50,9 +49,11 @@ function Header() {
           </IconButton>
         </div>
       )}
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 max-md:justify-center">
-        {gpt && <GptAvatar emoji={gpt.emoji} color={gpt.color} size={26} className="ml-1 hidden sm:inline-flex" />}
-        <ModelPicker value={current} label={gpt?.name} />
+      <div className="flex min-w-0 flex-1 items-center gap-2 px-2 max-md:justify-center">
+        {gpt && <GptAvatar emoji={gpt.emoji} color={gpt.color} size={24} className="shrink-0" />}
+        <h1 className="min-w-0 truncate text-[17px] font-medium" title={heading}>
+          {heading}
+        </h1>
       </div>
       <IconButton label="新聊天" className="md:hidden" onClick={() => newChat()}>
         <SquarePen size={19} />
@@ -83,9 +84,9 @@ function EmptyState({ gpt, composer }: { gpt?: GPT; composer: React.ReactNode })
         )}
       </div>
 
-      <div className="order-3 mx-auto w-full max-w-3xl pb-1 sm:order-2 sm:mt-8">{composer}</div>
+      <div className="order-3 mx-auto w-full max-w-[var(--chat-width)] pb-1 sm:order-2 sm:mt-8">{composer}</div>
 
-      <div className="order-2 mx-auto w-full max-w-3xl pb-3 sm:order-3 sm:mt-5 sm:pb-0">
+      <div className="order-2 mx-auto w-full max-w-[var(--chat-width)] pb-3 sm:order-3 sm:mt-5 sm:pb-0">
         {serverLoaded && !ready ? (
           <div className="mx-auto flex max-w-xl animate-fade-in flex-col gap-3 rounded-2xl border border-line p-4 sm:flex-row sm:items-center">
             <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft sm:flex">
@@ -240,7 +241,7 @@ export function ChatView() {
         </div>
       )}
       <Header />
-      {!conv || messages.length === 0 ? (
+      {!conv || (messages.length === 0 && !conv.summary) ? (
         <>
           <EmptyState gpt={draftGpt ?? convGpt} composer={composer} />
           <Disclaimer />
@@ -249,6 +250,7 @@ export function ChatView() {
         <>
           <div ref={scrollRef} onScroll={onScroll} className="scroll-thin min-h-0 flex-1 overflow-y-auto">
             <div className="flex flex-col gap-6 pt-4 pb-10">
+              {conv.summary && <SummaryCard summary={conv.summary} />}
               {messages.map((m) => (
                 <ChatMessage key={m.id} message={m} convId={conv.id} isLast={m.id === lastId} busy={streaming} />
               ))}
@@ -269,7 +271,10 @@ export function ChatView() {
             >
               <ArrowDown size={17} />
             </button>
-            <div className="mx-auto w-full max-w-3xl">{composer}</div>
+            <div className="mx-auto w-full max-w-[var(--chat-width)]">
+              <ContextWarning />
+              {composer}
+            </div>
           </div>
           <Disclaimer />
         </>

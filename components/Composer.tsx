@@ -17,6 +17,8 @@ import type { Attachments } from "@/lib/chat";
 import { useStore } from "@/lib/store";
 import { cn, uid } from "@/lib/utils";
 import { FileCard, RemoveButton } from "./Attachments";
+import { ContextMeter } from "./ContextMeter";
+import { ModelPicker, useCurrentModel } from "./ModelPicker";
 
 export interface ComposerHandle {
   focus: () => void;
@@ -120,7 +122,7 @@ export const Composer = forwardRef<
 
   return (
     <div
-      className="cursor-text rounded-[28px] bg-composer p-2.5 shadow-composer transition-shadow focus-within:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.12)] dark:focus-within:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
+      className="relative cursor-text rounded-[28px] bg-composer p-2.5 shadow-composer transition-shadow focus-within:shadow-[0_8px_30px_-12px_rgba(0,0,0,0.22),0_0_0_1px_rgba(0,0,0,0.12)] dark:focus-within:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]"
       onClick={() => ref.current?.focus()}
     >
       {items.length > 0 && (
@@ -174,7 +176,7 @@ export const Composer = forwardRef<
             submit();
           }
         }}
-        className="scroll-thin block max-h-[220px] w-full resize-none bg-transparent px-3 pt-1.5 pb-1 text-base leading-7 outline-none placeholder:text-subtle"
+        className="scroll-thin block max-h-[220px] w-full resize-none chat-text bg-transparent px-3 pt-1.5 pb-1 outline-none placeholder:text-subtle"
       />
       <div className="flex items-center justify-between pt-1">
         <input
@@ -188,7 +190,7 @@ export const Composer = forwardRef<
             e.target.value = "";
           }}
         />
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 flex-1 items-center gap-1 pr-2">
           <button
             type="button"
             aria-label="添加图片和文件"
@@ -197,12 +199,15 @@ export const Composer = forwardRef<
               e.stopPropagation();
               fileInput.current?.click();
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-fg"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-fg"
           >
             <Paperclip size={19} />
           </button>
           <WebSearchToggle />
+          <CurrentModelPicker />
         </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <ContextMeter />
         {streaming ? (
           <button
             type="button"
@@ -234,10 +239,16 @@ export const Composer = forwardRef<
             <ArrowUp size={19} strokeWidth={2.4} />
           </button>
         )}
+        </div>
       </div>
     </div>
   );
 });
+
+function CurrentModelPicker() {
+  const current = useCurrentModel();
+  return <ModelPicker value={current} />;
+}
 
 /** 「联网」开关：打开后每条消息都会先联网搜索再回答 */
 function WebSearchToggle() {
@@ -248,6 +259,7 @@ function WebSearchToggle() {
     <button
       type="button"
       aria-pressed={enabled}
+      aria-label="联网搜索"
       title={enabled ? "联网搜索已开启：每条消息都会先搜索再回答" : "开启联网搜索"}
       onClick={(e) => {
         e.stopPropagation();
@@ -255,14 +267,14 @@ function WebSearchToggle() {
         toast(enabled ? "已关闭联网搜索" : "已开启联网搜索");
       }}
       className={cn(
-        "flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors",
+        "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm transition-colors",
         enabled
           ? "bg-[#3b82f6]/12 font-medium text-[#2563eb] hover:bg-[#3b82f6]/18 dark:text-[#7ab7ff]"
           : "text-muted hover:bg-hover hover:text-fg",
       )}
     >
       <Globe size={18} />
-      <span>联网</span>
+      <span className="max-sm:hidden">联网</span>
     </button>
   );
 }
