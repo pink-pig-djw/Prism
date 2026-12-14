@@ -83,9 +83,9 @@ function EmptyState({ gpt, composer }: { gpt?: GPT; composer: React.ReactNode })
         )}
       </div>
 
-      <div className="order-3 mx-auto w-full max-w-3xl pb-1 sm:order-2 sm:mt-8">{composer}</div>
+      <div className="order-3 mx-auto w-full max-w-[var(--chat-width)] pb-1 sm:order-2 sm:mt-8">{composer}</div>
 
-      <div className="order-2 mx-auto w-full max-w-3xl pb-3 sm:order-3 sm:mt-5 sm:pb-0">
+      <div className="order-2 mx-auto w-full max-w-[var(--chat-width)] pb-3 sm:order-3 sm:mt-5 sm:pb-0">
         {serverLoaded && !ready ? (
           <div className="mx-auto flex max-w-xl animate-fade-in flex-col gap-3 rounded-2xl border border-line p-4 sm:flex-row sm:items-center">
             <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft sm:flex">
@@ -269,7 +269,7 @@ export function ChatView() {
             >
               <ArrowDown size={17} />
             </button>
-            <div className="mx-auto w-full max-w-3xl">{composer}</div>
+            <div className="mx-auto w-full max-w-[var(--chat-width)]">{composer}</div>
           </div>
           <Disclaimer />
         </>

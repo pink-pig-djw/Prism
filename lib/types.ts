@@ -92,11 +92,17 @@ export interface ProviderSettings {
 }
 
 export type FontSize = "small" | "medium" | "large" | "xlarge";
+export type ChatWidth = "standard" | "wide" | "wider" | "full";
+export type FontFamily = "default" | "serif" | "kai" | "mono";
 
 export interface Settings {
   theme: "system" | "light" | "dark";
   /** 聊天内容的字号 */
   fontSize: FontSize;
+  /** 对话区域的最大宽度 */
+  chatWidth: ChatWidth;
+  /** 聊天内容的字体 */
+  fontFamily: FontFamily;
   providers: Record<ProviderId, ProviderSettings>;
   defaultModel: ModelRef;
   customInstructions: {

@@ -4,7 +4,7 @@ import { Check, Database, Download, Eye, EyeOff, Globe, Loader2, Plug, RefreshCw
 import { useRef, useState } from "react";
 import { exportAttachments, importAttachments } from "@/lib/attachments";
 import { fetchModels, testSearch } from "@/lib/chat";
-import { DEFAULT_MODELS } from "@/lib/defaults";
+import { DEFAULT_MODELS, FONT_FAMILIES } from "@/lib/defaults";
 import { attachmentIds, useStore, type SettingsTab } from "@/lib/store";
 import type { ProviderId } from "@/lib/types";
 import { TARGET } from "@/lib/platform";
@@ -34,57 +34,84 @@ function Row({ title, desc, children }: { title: string; desc?: string; children
   );
 }
 
+/** 分段选择按钮 */
+function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: readonly (readonly [T, string, React.CSSProperties?])[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="flex shrink-0 rounded-full bg-soft p-0.5 text-[13px]">
+      {options.map(([v, label, style]) => (
+        <button
+          key={v}
+          type="button"
+          style={style}
+          onClick={() => onChange(v)}
+          className={cn(
+            "rounded-full px-3 py-1.5 whitespace-nowrap transition-colors",
+            value === v ? "bg-main font-medium shadow-sm" : "text-muted hover:text-fg",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function General() {
   const settings = useStore((s) => s.settings);
   const update = useStore((s) => s.updateSettings);
   return (
     <div>
       <Row title="主题">
-        <div className="flex rounded-full bg-soft p-0.5 text-[13px]">
-          {(
-            [
-              ["system", "跟随系统"],
-              ["light", "浅色"],
-              ["dark", "深色"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => update((s) => ({ ...s, theme: value }))}
-              className={cn(
-                "rounded-full px-3 py-1.5 transition-colors",
-                settings.theme === value ? "bg-main font-medium shadow-sm" : "text-muted hover:text-fg",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={settings.theme}
+          options={[
+            ["system", "跟随系统"],
+            ["light", "浅色"],
+            ["dark", "深色"],
+          ] as const}
+          onChange={(v) => update((s) => ({ ...s, theme: v }))}
+        />
       </Row>
       <Row title="字体大小" desc="调整聊天内容和输入框的文字大小。">
-        <div className="flex rounded-full bg-soft p-0.5 text-[13px]">
-          {(
-            [
-              ["small", "小"],
-              ["medium", "标准"],
-              ["large", "大"],
-              ["xlarge", "特大"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => update((s) => ({ ...s, fontSize: value }))}
-              className={cn(
-                "rounded-full px-3 py-1.5 transition-colors",
-                settings.fontSize === value ? "bg-main font-medium shadow-sm" : "text-muted hover:text-fg",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={settings.fontSize}
+          options={[
+            ["small", "小"],
+            ["medium", "标准"],
+            ["large", "大"],
+            ["xlarge", "特大"],
+          ] as const}
+          onChange={(v) => update((s) => ({ ...s, fontSize: v }))}
+        />
+      </Row>
+      <Row title="字体" desc="聊天内容使用的字体。用的是设备自带的字体，没有安装时会显示默认字体。">
+        <Segmented
+          value={settings.fontFamily}
+          options={(["default", "serif", "kai", "mono"] as const).map(
+            (v) => [v, { default: "默认", serif: "宋体", kai: "楷体", mono: "等宽" }[v], { fontFamily: FONT_FAMILIES[v] }] as const,
+          )}
+          onChange={(v) => update((s) => ({ ...s, fontFamily: v }))}
+        />
+      </Row>
+      <Row title="对话宽度" desc="大屏幕上对话区域的最大宽度；手机上始终占满屏幕。">
+        <Segmented
+          value={settings.chatWidth}
+          options={[
+            ["standard", "标准"],
+            ["wide", "宽"],
+            ["wider", "更宽"],
+            ["full", "全宽"],
+          ] as const}
+          onChange={(v) => update((s) => ({ ...s, chatWidth: v }))}
+        />
       </Row>
       <Row title="自动生成对话标题" desc="第一轮回答结束后，让模型为对话起一个简短的标题（会额外消耗少量 token）。">
         <Switch checked={settings.autoTitle} onChange={(v) => update((s) => ({ ...s, autoTitle: v }))} />

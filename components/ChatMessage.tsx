@@ -7,6 +7,7 @@ import { useStore } from "@/lib/store";
 import type { Message, Source } from "@/lib/types";
 import { TARGET } from "@/lib/platform";
 import { cn, copyText, prettyModel } from "@/lib/utils";
+import { ModelIcon } from "./ModelIcon";
 import { MessageAttachments } from "./Attachments";
 import { Markdown } from "./Markdown";
 import { Button } from "./ui";
@@ -273,7 +274,12 @@ function AssistantMessage({ message, convId, isLast, busy }: { message: Message;
               <RefreshCw size={15} />
             </ActionButton>
           )}
-          {message.model && <span className="ml-1.5 text-xs text-subtle">{prettyModel(message.model)}</span>}
+          {message.model && (
+            <span className="ml-1.5 flex min-w-0 items-center gap-1.5 text-xs text-subtle">
+              <ModelIcon model={message.model} size={14} />
+              <span className="truncate">{prettyModel(message.model)}</span>
+            </span>
+          )}
         </div>
       )}
     </div>
@@ -287,7 +293,7 @@ export const ChatMessage = memo(function ChatMessage(props: {
   busy: boolean;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
+    <div className="mx-auto w-full max-w-[var(--chat-width)] px-4 sm:px-6">
       {props.message.role === "user" ? (
         <UserMessage message={props.message} convId={props.convId} busy={props.busy} />
       ) : (

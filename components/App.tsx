@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { installLocalApi } from "@/lib/native/local-api";
 import { TARGET } from "@/lib/platform";
-import { FONT_SIZES } from "@/lib/defaults";
+import { CHAT_WIDTHS, FONT_FAMILIES, FONT_SIZES } from "@/lib/defaults";
 import { useStore } from "@/lib/store";
 import type { ServerConfig } from "@/lib/types";
 import { ChatView } from "./ChatView";
@@ -47,18 +47,24 @@ function useHydrated() {
   return hydrated;
 }
 
-function useFontSize() {
+/** 字号、对话宽度、字体：写到根元素的 CSS 变量上 */
+function useReadingPrefs() {
   const size = useStore((s) => s.settings.fontSize);
+  const width = useStore((s) => s.settings.chatWidth);
+  const family = useStore((s) => s.settings.fontFamily);
   useEffect(() => {
-    document.documentElement.style.setProperty("--chat-font", `${FONT_SIZES[size] ?? 16}px`);
-  }, [size]);
+    const root = document.documentElement.style;
+    root.setProperty("--chat-font", `${FONT_SIZES[size] ?? 16}px`);
+    root.setProperty("--chat-width", CHAT_WIDTHS[width] ?? CHAT_WIDTHS.standard);
+    root.setProperty("--chat-font-family", FONT_FAMILIES[family] ?? FONT_FAMILIES.default);
+  }, [size, width, family]);
 }
 
 export default function App() {
   const view = useStore((s) => s.view);
   const hydrated = useHydrated();
   useTheme();
-  useFontSize();
+  useReadingPrefs();
 
   useEffect(() => {
     fetch("/api/config")

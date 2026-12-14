@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, ChevronDown, Settings2, Sparkles } from "lucide-react";
+import { Check, ChevronDown, Settings2 } from "lucide-react";
 import { providerModels, providerReady, useStore } from "@/lib/store";
 import type { ModelRef, ProviderId } from "@/lib/types";
 import { cn, prettyModel, PROVIDER_LABEL } from "@/lib/utils";
+import { ModelIcon } from "./ModelIcon";
 import { Menu, MenuItem } from "./ui";
 
 /** 当前要用的模型：已有对话用对话自己的模型；新对话里，GPT 指定了模型就用 GPT 的，否则用默认模型 */
@@ -47,7 +48,7 @@ export function ModelPicker({ value }: { value: ModelRef }) {
             open && "bg-hover text-fg",
           )}
         >
-          <Sparkles size={16} className="shrink-0" />
+          <ModelIcon model={value.model} size={16} />
           <span className="min-w-0 truncate">{shortName(value.model)}</span>
           <ChevronDown size={15} className="shrink-0 text-subtle" />
         </button>
@@ -71,6 +72,7 @@ export function ModelPicker({ value }: { value: ModelRef }) {
                   return (
                     <MenuItem
                       key={model}
+                      icon={<ModelIcon model={model} size={16} />}
                       onClick={() => {
                         setModel({ provider, model });
                         close();
