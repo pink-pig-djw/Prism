@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { installLocalApi } from "@/lib/native/local-api";
 import { TARGET } from "@/lib/platform";
 import { useStore } from "@/lib/store";
@@ -35,8 +35,20 @@ function useTheme() {
   }, [theme]);
 }
 
+/** 聊天记录存在 IndexedDB 里，读取是异步的；读完之前不显示界面，避免先闪一下空白的对话列表 */
+function useHydrated() {
+  const [hydrated, setHydrated] = useState(() => useStore.persist.hasHydrated());
+  useEffect(() => {
+    const unsub = useStore.persist.onFinishHydration(() => setHydrated(true));
+    setHydrated(useStore.persist.hasHydrated());
+    return unsub;
+  }, []);
+  return hydrated;
+}
+
 export default function App() {
   const view = useStore((s) => s.view);
+  const hydrated = useHydrated();
   useTheme();
 
   useEffect(() => {
@@ -68,6 +80,8 @@ export default function App() {
     if (TARGET === "mobile") void import("@/lib/native/mobile").then((m) => m.setupMobileShell());
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  if (!hydrated) return <div className="h-dvh bg-main" />;
 
   return (
     <div className="flex h-dvh overflow-hidden bg-main pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-fg">

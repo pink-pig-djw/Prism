@@ -223,8 +223,33 @@ function toAnthropicMessage(m: ChatMessagePayload): Anthropic.Beta.Messages.Beta
 
 /** 较新的模型支持带动态过滤的搜索工具，其余模型使用基础版本 */
 function anthropicSearchTool(model: string) {
-  const dynamic = /^claude-(opus-(5|4-[6-9])|sonnet-(5|4-6))(\b|-)/.test(model);
-  return { type: dynamic ? ("web_search_20260209" as const) : ("web_search_20250305" as const), name: "web_search" as const, max_uses: 5 };
+  const dynamic = /^claude-((opus|sonnet|haiku)-5|opus-4-[6-9]|sonnet-4-6|fable|mythos)(\b|-)/.test(model);
+  return { type: dynamic ? ("web_search_20260318" as const) : ("web_search_20250305" as const), name: "web_search" as const, max_uses: 5 };
+}
+
+/**
+ * 这些模型默认就会思考，但思考内容默认不返回（display: "omitted"）。
+ * 显式要求返回思考摘要，界面上才能显示「思考过程」；思考本身的用量不变。
+ */
+function thinksByDefault(model: string) {
+  return /^claude-((opus|sonnet|haiku)-5|fable|mythos)(\b|-)/.test(model);
+}
+
+/**
+ * 提示缓存：在最后一条用户消息的最后一个内容块上打缓存标记，
+ * 下一轮请求时，之前的系统提示和历史消息从缓存读取，这部分输入按约一成的价格计费。
+ * （搜索暂停后续接时最后一条是助手消息，里面可能有思考块，不能打标记，所以找用户消息）
+ */
+function withCacheBreakpoint(messages: Anthropic.Beta.Messages.BetaMessageParam[]) {
+  const idx = messages.findLastIndex((m) => m.role === "user");
+  const last = messages[idx];
+  if (!last) return messages;
+  const blocks: AnthropicContent =
+    typeof last.content === "string" ? [{ type: "text", text: last.content }] : [...(last.content as AnthropicContent)];
+  const tail = blocks[blocks.length - 1];
+  if (!tail || (tail.type === "text" && !tail.text)) return messages;
+  blocks[blocks.length - 1] = { ...tail, cache_control: { type: "ephemeral" } } as AnthropicContent[number];
+  return messages.map((m, i) => (i === idx ? { ...last, content: blocks } : m));
 }
 
 const NATIVE_SEARCH_PROMPT =
@@ -238,6 +263,10 @@ async function openAnthropic(body: ChatRequestBody, creds: Credentials, env: Api
   const official = new URL(creds.baseUrl).hostname === "api.anthropic.com";
   // 官方接口上为支持的模型开启服务端拒答降级：被安全策略拒绝时自动换模型重试
   const fallback = official && FALLBACK_MODELS.has(body.model);
+  // 显示思考摘要只在官方接口上开启，第三方转发服务不一定认识这个参数
+  const showThinking = official && thinksByDefault(body.model);
+  // 名字不是 Claude 的模型（例如其他厂商的 Anthropic 兼容接口）不加缓存标记
+  const cache = /claude-/.test(body.model);
   const system = [body.system, nativeSearch ? NATIVE_SEARCH_PROMPT : ""].filter(Boolean).join("\n\n");
   const messages = body.messages.map(toAnthropicMessage);
 
@@ -247,7 +276,8 @@ async function openAnthropic(body: ChatRequestBody, creds: Credentials, env: Api
         model: body.model,
         max_tokens: body.maxTokens && body.maxTokens > 0 ? Math.floor(body.maxTokens) : DEFAULT_MAX_TOKENS,
         ...(system ? { system } : {}),
-        messages,
+        messages: cache ? withCacheBreakpoint(messages) : messages,
+        ...(showThinking ? { thinking: { type: "adaptive" as const, display: "summarized" as const } } : {}),
         ...(nativeSearch ? { tools: [anthropicSearchTool(body.model)] } : {}),
         ...(fallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
       },

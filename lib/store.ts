@@ -1,9 +1,10 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { clearAttachments, deleteAttachments } from "./attachments";
 import { DEFAULT_SETTINGS, PRESET_GPTS } from "./defaults";
+import { persistentStorage } from "./persist-storage";
 import type { Conversation, GPT, Message, ModelRef, ProviderId, ServerConfig, Settings } from "./types";
 import { uid } from "./utils";
 
@@ -74,37 +75,16 @@ interface State {
   resolveConfirm: (ok: boolean) => void;
 }
 
-/**
- * localStorage 写入做了防抖：流式输出时每秒会有几十次状态更新，
- * 如果每次都完整序列化所有对话，会明显拖慢页面。
- */
-function debouncedLocalStorage(delay = 500): StateStorage {
-  let pending: [string, string] | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const flush = () => {
-    if (timer) clearTimeout(timer);
-    timer = null;
-    if (!pending) return;
-    const [name, value] = pending;
-    pending = null;
-    try {
-      localStorage.setItem(name, value);
-    } catch (err) {
-      console.warn("保存到本地存储失败（可能是空间不足）", err);
-    }
-  };
-  if (typeof window !== "undefined") {
-    window.addEventListener("beforeunload", flush);
-    document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
-  }
-  return {
-    getItem: (name) => localStorage.getItem(name),
-    setItem: (name, value) => {
-      pending = [name, value];
-      if (!timer) timer = setTimeout(flush, delay);
-    },
-    removeItem: (name) => localStorage.removeItem(name),
-  };
+/** 保存失败时提示用户，一分钟内最多提示一次 */
+let lastSaveWarning = 0;
+function warnSaveFailed(err: unknown) {
+  console.warn("保存聊天记录失败", err);
+  const now = Date.now();
+  if (now - lastSaveWarning < 60_000) return;
+  lastSaveWarning = now;
+  useStore
+    .getState()
+    .toast("聊天记录保存失败，可能是设备存储空间不足。建议到「设置 → 数据」导出备份，并删除一些不需要的对话。", "error");
 }
 
 const isMobile = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
@@ -240,7 +220,7 @@ export const useStore = create<State>()(
       toast: (text, tone = "default") => {
         const id = uid();
         set((s) => ({ toasts: [...s.toasts, { id, text, tone }] }));
-        setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 2600);
+        setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), tone === "error" ? 6000 : 2600);
       },
 
       askConfirm: (req) =>
@@ -257,7 +237,7 @@ export const useStore = create<State>()(
     {
       name: "prism-store",
       version: 1,
-      storage: createJSONStorage(() => debouncedLocalStorage()),
+      storage: createJSONStorage(() => persistentStorage(warnSaveFailed)),
       partialize: (s) => ({ conversations: s.conversations, gpts: s.gpts, settings: s.settings }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<State>;
